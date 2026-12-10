@@ -13,12 +13,14 @@ require "capybara/cuprite"
 #    `arguments` with a completion callback last, so a rename suffices.
 Axe::Configuration.instance.legacy_mode = true
 
-Capybara::Cuprite::Browser.class_eval do
-  # axe unwraps the Capybara session down to this browser object before
-  # calling. Ferrum's evaluate_async has the same contract (script body,
-  # completion callback appended to `arguments`), just a different name.
-  # 30s wait: axe.run on table-heavy pages outlasts Ferrum's 5s default.
+Ferrum::Browser.class_eval do
   def execute_async_script(script, *args)
-    evaluate_async(script, 30, *args)
+    evaluate(<<~JS, *args, timeout: 30)
+      function(...args) {
+        return new Promise((resolve) => {
+          (function() { #{script} }).apply(this, [...args, resolve]);
+        });
+      }
+    JS
   end
 end
